@@ -46,7 +46,7 @@ C_PORT, C_BENCH = "#172B4D", "#4A9190"
 
 st.title("Global Horizon 15")
 st.caption("Portfolio vs benchmark. Daily data from Yahoo Finance (yfinance) and "
-           "3-month Euribor from the ECB. Same code as the group's notebook.")
+           "3-month Euribor from the ECB.")
 
 
 @st.cache_data(show_spinner="Downloading data...")
