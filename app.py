@@ -1,7 +1,7 @@
 import numpy as np
 import pandas as pd
 import streamlit as st
-import matplotlib.pyplot as plt
+import plotly.graph_objects as go
 
 from funcoes import (BENCHMARK_TICKER, load_returns, risk_free_daily,
                      run_strategy, cumulative, performance_metrics)
@@ -31,7 +31,9 @@ h2, h3 { font-weight: 500; }
 /* Numbers and financial values: Medium 500, aligned digits */
 table td, table th,
 [data-testid="stSliderThumbValue"],
-[data-testid="stNumberInput"] input {
+[data-testid="stNumberInput"] input,
+[data-testid="stMetricValue"],
+[data-testid="stMetricDelta"] {
     font-weight: 500;
     font-variant-numeric: tabular-nums;
 }
@@ -130,9 +132,35 @@ m_b = performance_metrics(bench_ret, bench_ret, rf_d)
 m_b["Beta"], m_b["Alpha (annualized)"], m_b["Information ratio"] = 1.0, 0.0, np.nan
 table = pd.DataFrame({col_p: m_p, col_b: m_b})
 
-# ---------- Chart ----------
-import plotly.graph_objects as go
+# ---------- Highlight cards ----------
+k1, k2, k3, k4 = st.columns(4)
+k1.metric("CAGR", f"{m_p['CAGR']:.2%}",
+          f"{(m_p['CAGR'] - m_b['CAGR']) * 100:+.2f} pp vs benchmark")
+k2.metric("Sharpe ratio", f"{m_p['Sharpe ratio']:.2f}",
+          f"{m_p['Sharpe ratio'] - m_b['Sharpe ratio']:+.2f} vs benchmark")
+k3.metric("Maximum drawdown", f"{m_p['Maximum drawdown']:.2%}",
+          f"{(m_p['Maximum drawdown'] - m_b['Maximum drawdown']) * 100:+.2f} pp vs benchmark")
+k4.metric("Volatility", f"{m_p['Volatility']:.2%}",
+          f"{(m_p['Volatility'] - m_b['Volatility']) * 100:+.2f} pp vs benchmark",
+          delta_color="inverse")
 
+
+def style_figure(fig, height):
+    fig.update_layout(
+        hovermode="x unified",
+        paper_bgcolor=BG, plot_bgcolor=BG,
+        font=dict(family="Inter, sans-serif", color=FG, size=12),
+        margin=dict(l=10, r=10, t=10, b=10), height=height,
+        legend=dict(orientation="h", y=1.08, x=0, bgcolor="rgba(0,0,0,0)"),
+        hoverlabel=dict(bgcolor="white", font_size=12),
+    )
+    fig.update_xaxes(showgrid=False, linecolor=MUTED, tickfont=dict(color=MUTED),
+                     hoverformat="%d %b %Y")
+    fig.update_yaxes(gridcolor="#DDE1E8", zeroline=False, tickfont=dict(color=MUTED))
+    return fig
+
+
+# ---------- Cumulative performance ----------
 st.subheader("Cumulative performance (start = 1)")
 cum_p, cum_b = cumulative(port_ret), cumulative(bench_ret)
 
@@ -144,21 +172,36 @@ fig.add_trace(go.Scatter(x=cum_p.index, y=cum_p.values, name=col_p, mode="lines"
                          line=dict(color=C_PORT, width=2.2),
                          hovertemplate="%{y:.3f}"))
 fig.add_hline(y=1, line_dash="dot", line_color=MUTED, line_width=1)
-
-fig.update_layout(
-    hovermode="x unified",
-    paper_bgcolor=BG, plot_bgcolor=BG,
-    font=dict(family="Inter, sans-serif", color=FG, size=12),
-    margin=dict(l=10, r=10, t=10, b=10), height=420,
-    legend=dict(orientation="h", y=1.08, x=0, bgcolor="rgba(0,0,0,0)"),
-    hoverlabel=dict(bgcolor="white", font_size=12),
-)
-fig.update_xaxes(showgrid=False, linecolor=MUTED, tickfont=dict(color=MUTED),
-                 hoverformat="%d %b %Y")
-fig.update_yaxes(gridcolor="#DDE1E8", zeroline=False, tickfont=dict(color=MUTED),
-                 tickformat=".1f")
-
+style_figure(fig, 420)
+fig.update_yaxes(tickformat=".1f")
 st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
+
+# ---------- Drawdowns ----------
+st.subheader("Drawdowns")
+w_p = (1 + port_ret).cumprod()
+w_b = (1 + bench_ret).cumprod()
+dd_p = w_p / w_p.cummax() - 1
+dd_b = w_b / w_b.cummax() - 1
+
+fig_dd = go.Figure()
+fig_dd.add_trace(go.Scatter(x=dd_b.index, y=dd_b.values, name=col_b, mode="lines",
+                            line=dict(color=C_BENCH, width=1.5),
+                            hovertemplate="%{y:.1%}"))
+fig_dd.add_trace(go.Scatter(x=dd_p.index, y=dd_p.values, name=col_p, mode="lines",
+                            line=dict(color=C_PORT, width=2),
+                            fill="tozeroy", fillcolor="rgba(23,43,77,0.12)",
+                            hovertemplate="%{y:.1%}"))
+fig_dd.add_hline(y=-0.25, line_dash="dash", line_color=MUTED, line_width=1,
+                 annotation_text="Client target (-25%)", annotation_position="bottom right",
+                 annotation_font_color=MUTED)
+fig_dd.add_hline(y=-0.30, line_dash="dot", line_color=FG, line_width=1,
+                 annotation_text="Client maximum (-30%)", annotation_position="bottom right",
+                 annotation_font_color=FG)
+style_figure(fig_dd, 320)
+fig_dd.update_yaxes(tickformat=".0%")
+st.plotly_chart(fig_dd, use_container_width=True, config={"displayModeBar": False})
+st.caption("Fall from the previous peak of cumulative performance. "
+           "The dashed lines are the client's loss limits.")
 
 # ---------- Table ----------
 st.subheader("Performance measures")
@@ -194,3 +237,38 @@ st.caption(f"Green = better than the other column, red = worse. Colours are show
            f"rows where the two columns are directly comparable. "
            f"252 trading days per year. Beta is not annualized. "
            f"{len(turnover)} rebalancing dates in the sample.")
+
+# ---------- Methodology ----------
+with st.expander("Portfolio construction & methodology"):
+    st.markdown(f"""
+**Assets** (Xetra listings, in EUR)
+- Global equities: iShares MSCI ACWI UCITS ETF (Acc), `IUSQ.DE`
+- Euro government bonds: iShares Core EUR Govt Bond UCITS ETF (Dist), `EUNH.DE`
+- Gold: Xetra-Gold ETC, `4GLD.DE`
+
+**Benchmark:** 100% `IUSQ.DE`, bought once and never traded.
+
+**Data:** daily adjusted closing prices from Yahoo Finance (yfinance), dividends and
+distributions reinvested. Sample from {returns.index[0].date()} to {returns.index[-1].date()}
+({len(returns)} daily returns). Returns are simple daily returns.
+
+**Allocation rule:** target weights set by the user, rebalanced at the chosen frequency on the
+last trading day of each period. Between rebalancing dates the weights drift with prices. The
+new weights only apply from the next day, so no future information is used.
+
+**Risk-free rate:** 3-month Euribor from the ECB Data Portal API. The average rate of month *m*
+is used as the risk-free rate during month *m+1*.
+
+**Annualization:** 252 trading days. Average returns are multiplied by 252 and volatilities by
+√252. Beta is not annualized.
+
+**Costs (when switched on):**
+- Transaction cost: 2 × one-way turnover × {cost_bps} bps, deducted from the portfolio return on
+  each rebalancing date. The factor 2 is there because the client pays on both sales and purchases.
+- Gold custody fee: 0.36% per year, deducted daily from the gold return before the allocation rule
+  is applied.
+- The benchmark has no extra costs, as the fund's ongoing charges are already in its price.
+
+**Same code as the notebook:** the calculations come from the same functions, so the app and the
+notebook give the same numbers for the same assumptions.
+""")
