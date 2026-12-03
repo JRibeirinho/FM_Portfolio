@@ -3,70 +3,79 @@ import pandas as pd
 import streamlit as st
 import matplotlib.pyplot as plt
 
-st.set_page_config(page_title="Carteira vs benchmark", layout="wide")
-st.title("Carteira vs benchmark")
-st.caption("Dados de exemplo. Serão substituídos pelas funções do notebook.")
+from funcoes import (BENCHMARK_TICKER, load_returns, risk_free_daily,
+                     run_strategy, cumulative, performance_metrics)
 
-# ---------- Sidebar: assunção que o utilizador pode mudar ----------
+st.set_page_config(page_title="Global Horizon 15", layout="wide")
+st.title("Global Horizon 15: carteira vs benchmark")
+st.caption("Dados diários do Yahoo Finance (yfinance) e Euribor do BCE. "
+           "Mesmo código do notebook do grupo.")
+
+
+@st.cache_data(show_spinner="A descarregar dados...")
+def get_data():
+    prices, returns = load_returns()
+    rf = risk_free_daily(returns.index, "euribor")
+    return returns, rf
+
+
+returns, rf_d = get_data()
+bench_ret = returns[BENCHMARK_TICKER].rename("Benchmark")
+
+# ---------- Assunções que o utilizador pode mudar ----------
 st.sidebar.header("Assunções")
-peso_acoes = st.sidebar.slider("Peso em ações (%)", 0, 100, 70, step=5) / 100
-rf_anual = st.sidebar.number_input("Taxa sem risco anual (%)", value=2.0, step=0.5) / 100
+w_eq = st.sidebar.slider("Ações globais (%)", 0, 100, 60, step=5)
+w_gold = st.sidebar.slider("Ouro (%)", 0, 100, 10, step=5)
+w_bond = 100 - w_eq - w_gold
+if w_bond < 0:
+    st.sidebar.error("Ações + ouro não pode passar de 100%.")
+    st.stop()
+st.sidebar.write(f"Obrigações (resto): **{w_bond}%**")
 
-# ---------- DADOS FALSOS (substituir pelas funções do notebook) ----------
-@st.cache_data
-def dados_falsos(peso_acoes):
-    rng = np.random.default_rng(42)
-    datas = pd.date_range("2015-01-31", "2025-12-31", freq="ME")
-    bench = pd.Series(rng.normal(0.008, 0.045, len(datas)), index=datas)
-    obrig = pd.Series(rng.normal(0.002, 0.012, len(datas)), index=datas)
-    carteira = peso_acoes * bench + (1 - peso_acoes) * obrig
-    return carteira, bench
+freq_label = st.sidebar.selectbox("Rebalanceamento",
+                                  ["Anual", "Trimestral", "Mensal", "Nunca"])
+rebalance = {"Anual": "Y", "Trimestral": "Q", "Mensal": "M", "Nunca": None}[freq_label]
 
-carteira, bench = dados_falsos(peso_acoes)
-PERIODOS_ANO = 12  # frequência mensal
+include_costs = st.sidebar.checkbox("Incluir custos (transação + custódia do ouro)", value=True)
+cost_bps = st.sidebar.number_input("Custo de transação (bps)", value=10, step=1,
+                                   disabled=not include_costs)
 
-# ---------- Métricas (estrutura final, só muda a origem dos dados) ----------
-def metricas(r_p, r_b, rf_anual, periodos=PERIODOS_ANO):
-    rf = rf_anual / periodos
-    ret_anual = r_p.mean() * periodos
-    vol_anual = r_p.std() * np.sqrt(periodos)
-    sharpe = (r_p.mean() - rf) / r_p.std() * np.sqrt(periodos)
-    cov = np.cov(r_p - rf, r_b - rf)
-    beta = cov[0, 1] / cov[1, 1]  # não anualizado
-    alfa = ((r_p - rf).mean() - beta * (r_b - rf).mean()) * periodos
-    ativo = r_p - r_b
-    ir = ativo.mean() / ativo.std() * np.sqrt(periodos)
-    return {
-        "Retorno anualizado": ret_anual,
-        "Volatilidade anualizada": vol_anual,
-        "Sharpe": sharpe,
-        "Alfa (anualizado)": alfa,
-        "Information ratio": ir,
-        "Beta": beta,
-    }
+weights = {"IUSQ.DE": w_eq / 100, "EUNH.DE": w_bond / 100, "4GLD.DE": w_gold / 100}
 
-m_p = metricas(carteira, bench, rf_anual)
-m_b = metricas(bench, bench, rf_anual)
+# ---------- Cálculos (funções do notebook) ----------
+port_ret, turnover = run_strategy(returns, weights, rebalance, cost_bps, include_costs)
 
-# ---------- Gráfico: desempenho acumulado, ambos a começar em 1 ----------
-acum_p = (1 + carteira).cumprod()
-acum_b = (1 + bench).cumprod()
-acum_p = pd.concat([pd.Series([1.0], index=[carteira.index[0] - pd.offsets.MonthEnd(1)]), acum_p])
-acum_b = pd.concat([pd.Series([1.0], index=[bench.index[0] - pd.offsets.MonthEnd(1)]), acum_b])
+col_p = f"Carteira ({w_eq}/{w_bond}/{w_gold})"
+col_b = "Benchmark (100% IUSQ)"
+m_p = performance_metrics(port_ret, bench_ret, rf_d)
+m_b = performance_metrics(bench_ret, bench_ret, rf_d)
+m_b["Beta"], m_b["Alpha (annualized)"], m_b["Information ratio"] = 1.0, 0.0, np.nan
+table = pd.DataFrame({col_p: m_p, col_b: m_b})
 
-col1, col2 = st.columns([2, 1])
-
-with col1:
+# ---------- Gráfico ----------
+c1, c2 = st.columns([3, 2])
+with c1:
     st.subheader("Desempenho acumulado (início = 1)")
     fig, ax = plt.subplots(figsize=(8, 4))
-    ax.plot(acum_p, label="Carteira")
-    ax.plot(acum_b, label="Benchmark")
-    ax.legend()
+    ax.plot(cumulative(port_ret), label=col_p, lw=1.8)
+    ax.plot(cumulative(bench_ret), label=col_b, lw=1.4, ls="--")
+    ax.axhline(1, color="grey", lw=0.6)
     ax.grid(alpha=0.3)
+    ax.legend(frameon=False)
     st.pyplot(fig)
 
-with col2:
+# ---------- Tabela ----------
+NOT_PCT = ("Sharpe ratio", "Beta", "Information ratio")
+def fmt(t):
+    out = t.copy().astype(object)
+    for row in t.index:
+        for col in t.columns:
+            v = t.loc[row, col]
+            out.loc[row, col] = "n/a" if pd.isna(v) else (f"{v:.2f}" if row in NOT_PCT else f"{v:.2%}")
+    return out
+
+with c2:
     st.subheader("Métricas")
-    tabela = pd.DataFrame({"Carteira": m_p, "Benchmark": m_b})
-    st.dataframe(tabela.style.format("{:.3f}"))
-    st.caption("Beta não anualizado. Alfa, Sharpe e IR calculados com retornos mensais anualizados.")
+    st.dataframe(fmt(table), use_container_width=True)
+    st.caption(f"252 dias úteis por ano. Beta não anualizado. "
+               f"{len(turnover)} datas de rebalanceamento.")
