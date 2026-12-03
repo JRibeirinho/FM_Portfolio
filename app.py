@@ -61,23 +61,42 @@ bench_ret = returns[BENCHMARK_TICKER].rename("Benchmark")
 
 # ---------- Assumptions the user can change ----------
 st.subheader("Assumptions")
-a1, a2, a3, a4 = st.columns(4)
-with a1:
-    w_eq = st.slider("Global equities (%)", 0, 100, 60, step=5)
-with a2:
-    w_gold = st.slider("Gold (%)", 0, 100, 10, step=5)
-    w_bond = 100 - w_eq - w_gold
-with a3:
-    freq_label = st.selectbox("Rebalancing", ["Yearly", "Quarterly", "Monthly", "Never"])
-with a4:
-    include_costs = st.checkbox("Include costs (transaction + gold custody)", value=True)
-    cost_bps = st.number_input("Transaction cost (bps)", value=10, step=1,
-                               disabled=not include_costs)
 
-if w_bond < 0:
-    st.error("Equities + gold cannot exceed 100%.")
-    st.stop()
-st.caption(f"Euro govt bonds (remainder): {w_bond}%")
+with st.container(border=True):
+    left, right = st.columns([3, 2], gap="large")
+
+    with left:
+        st.markdown("**Allocation**")
+        w_eq = st.slider("Global equities (%)", 0, 100, 60, step=5)
+        max_gold = 100 - w_eq
+        w_gold = st.slider("Gold (%)", 0, max(max_gold, 5), min(10, max_gold), step=5,
+                           disabled=(max_gold == 0))
+        w_gold = min(w_gold, max_gold)
+        w_bond = 100 - w_eq - w_gold
+
+        # stacked bar with the resulting allocation
+        st.markdown(f"""
+        <div style="display:flex;height:10px;border-radius:5px;overflow:hidden;margin:14px 0 8px 0;">
+          <div style="width:{w_eq}%;background:#4da3ff;"></div>
+          <div style="width:{w_bond}%;background:#6c7a89;"></div>
+          <div style="width:{w_gold}%;background:#ff9f43;"></div>
+        </div>
+        <div style="display:flex;gap:22px;font-size:0.85rem;font-weight:500;">
+          <span style="color:#4da3ff;">Equities {w_eq}%</span>
+          <span style="color:#9aa7b4;">Bonds {w_bond}%</span>
+          <span style="color:#ff9f43;">Gold {w_gold}%</span>
+        </div>
+        """, unsafe_allow_html=True)
+
+    with right:
+        st.markdown("**Implementation**")
+        freq_label = st.radio("Rebalancing", ["Yearly", "Quarterly", "Monthly", "Never"],
+                              horizontal=True)
+        include_costs = st.toggle("Include costs", value=True,
+                                  help="Transaction costs on each rebalancing and the 0.36% "
+                                       "yearly custody fee on gold.")
+        cost_bps = st.number_input("Transaction cost (bps)", value=10, step=1,
+                                   min_value=0, disabled=not include_costs)
 
 rebalance = {"Yearly": "Y", "Quarterly": "Q", "Monthly": "M", "Never": None}[freq_label]
 weights = {"IUSQ.DE": w_eq / 100, "EUNH.DE": w_bond / 100, "4GLD.DE": w_gold / 100}
