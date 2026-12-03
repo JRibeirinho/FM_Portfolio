@@ -74,8 +74,7 @@ with st.container(border=True):
         w_gold = min(w_gold, max_gold)
         w_bond = 100 - w_eq - w_gold
 
-        # stacked bar with the resulting allocation
-                bar = (
+        bar = (
             '<div style="display:flex;height:10px;border-radius:5px;overflow:hidden;'
             'margin:18px 0 10px 0;background:#E6E9F0;">'
             f'<div style="width:{w_eq}%;background:#172B4D;"></div>'
@@ -104,7 +103,6 @@ with st.container(border=True):
 
 rebalance = {"Yearly": "Y", "Quarterly": "Q", "Monthly": "M", "Never": None}[freq_label]
 weights = {"IUSQ.DE": w_eq / 100, "EUNH.DE": w_bond / 100, "4GLD.DE": w_gold / 100}
-
 # ---------- Calculations (functions from the notebook) ----------
 port_ret, turnover = run_strategy(returns, weights, rebalance, cost_bps, include_costs)
 
