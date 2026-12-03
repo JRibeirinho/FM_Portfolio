@@ -41,8 +41,8 @@ footer { visibility: hidden; }
 </style>
 """, unsafe_allow_html=True)
 
-BG, FG, MUTED = "#000000", "#f2f2f2", "#8a8a8a"
-C_PORT, C_BENCH = "#4da3ff", "#ff9f43"
+BG, FG, MUTED = "#FFFFFF", "#172B4D", "#556A82"
+C_PORT, C_BENCH = "#172B4D", "#4A9190"
 
 st.title("Global Horizon 15")
 st.caption("Portfolio vs benchmark. Daily data from Yahoo Finance (yfinance) and "
@@ -77,9 +77,9 @@ with st.container(border=True):
         # stacked bar with the resulting allocation
         st.markdown(f"""
         <div style="display:flex;height:10px;border-radius:5px;overflow:hidden;margin:14px 0 8px 0;">
-          <div style="width:{w_eq}%;background:#4da3ff;"></div>
-          <div style="width:{w_bond}%;background:#6c7a89;"></div>
-          <div style="width:{w_gold}%;background:#ff9f43;"></div>
+          <span style="color:#172B4D;">Equities {w_eq}%</span>
+          <span style="color:#556A82;">Bonds {w_bond}%</span>
+          <span style="color:#4A9190;">Gold {w_gold}%</span>
         </div>
         <div style="display:flex;gap:22px;font-size:0.85rem;font-weight:500;">
           <span style="color:#4da3ff;">Equities {w_eq}%</span>
@@ -134,7 +134,7 @@ for s in ["top", "right", "left"]:
     ax.spines[s].set_visible(False)
 ax.spines["bottom"].set_color(MUTED)
 ax.tick_params(colors=MUTED, length=0, labelsize=9)
-ax.grid(axis="y", color="#222222", lw=0.6)
+ax.grid(axis="y", color="#E6E9F0", lw=0.6)
 ax.set_axisbelow(True)
 ax.set_ylabel("")
 fig.subplots_adjust(left=0.04, right=0.86, top=0.97, bottom=0.08)
