@@ -2,6 +2,8 @@ import numpy as np
 import pandas as pd
 import yfinance as yf
 from scipy import stats
+import io
+import requests
 
 TICKERS = {
     "IUSQ.DE": "Global equities (iShares MSCI ACWI)",
