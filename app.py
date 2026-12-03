@@ -56,8 +56,8 @@ def get_returns():
 
 
 @st.cache_data(show_spinner="Downloading Euribor...", ttl=24 * 3600)
-def get_rf(index):
-    return risk_free_daily(index, "euribor")
+def get_rf(_index):
+    return risk_free_daily(_index, "euribor")
 
 
 returns = get_returns()
