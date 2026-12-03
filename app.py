@@ -41,7 +41,7 @@ footer { visibility: hidden; }
 </style>
 """, unsafe_allow_html=True)
 
-BG, FG, MUTED = "#FFFFFF", "#172B4D", "#556A82"
+BG, FG, MUTED = "#F1F3F6", "#172B4D", "#556A82"
 C_PORT, C_BENCH = "#172B4D", "#4A9190"
 
 st.title("Global Horizon 15")
