@@ -302,6 +302,69 @@ st.download_button(
     mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
 )
 
+# ---------- Saved scenarios ----------
+st.subheader("Compare scenarios")
+
+if "scenarios" not in st.session_state:
+    st.session_state["scenarios"] = {}
+scenarios = st.session_state["scenarios"]
+
+default_name = (f"{w_eq}/{w_bond}/{w_gold}, {freq_label.lower()}, "
+                f"{'costs on' if include_costs else 'costs off'}")
+
+c_name, c_save, c_clear = st.columns([3, 1, 1], vertical_alignment="bottom")
+with c_name:
+    scenario_name = st.text_input("Scenario name", value=default_name)
+with c_save:
+    save_clicked = st.button("Save scenario", use_container_width=True)
+with c_clear:
+    clear_clicked = st.button("Clear all", use_container_width=True)
+
+if clear_clicked:
+    scenarios.clear()
+    st.rerun()
+
+if save_clicked:
+    name = scenario_name.strip() or default_name
+    if len(scenarios) >= 6 and name not in scenarios:
+        st.warning("You can keep up to 6 scenarios. Clear some before saving a new one.")
+    else:
+        scenarios[name] = {"metrics": m_p, "cum": cumulative(port_ret)}
+
+if not scenarios:
+    st.info("Set the assumptions above and click 'Save scenario'. Change them and save again "
+            "to compare the scenarios side by side.")
+else:
+    selected = st.multiselect("Scenarios to compare", list(scenarios),
+                              default=list(scenarios))
+    if selected:
+        palette = ["#172B4D", "#4A9190", "#C97B3D", "#8A6FB0", "#B5485D", "#6B8E4E"]
+
+        fig_sc = go.Figure()
+        cum_bench = cumulative(bench_ret)
+        fig_sc.add_trace(go.Scatter(x=cum_bench.index, y=cum_bench.values, name=col_b,
+                                    mode="lines", hovertemplate="%{y:.3f}",
+                                    line=dict(color=MUTED, width=1.4, dash="dash")))
+        for i, n in enumerate(selected):
+            s = scenarios[n]["cum"]
+            fig_sc.add_trace(go.Scatter(x=s.index, y=s.values, name=n, mode="lines",
+                                        hovertemplate="%{y:.3f}",
+                                        line=dict(color=palette[i % len(palette)], width=2)))
+        fig_sc.add_hline(y=1, line_dash="dot", line_color=MUTED, line_width=1)
+        style_figure(fig_sc, 380)
+        fig_sc.update_yaxes(tickformat=".1f")
+        st.plotly_chart(fig_sc, use_container_width=True, config={"displayModeBar": False})
+
+        comp = pd.DataFrame({n: scenarios[n]["metrics"] for n in selected})
+        comp[col_b] = pd.Series(m_b)
+        styled_comp = comp.style
+        for row_name in comp.index:
+            styled_comp = styled_comp.format(fmt_value(row_name),
+                                             subset=pd.IndexSlice[row_name, :])
+        st.table(styled_comp)
+        st.caption("Scenarios are kept only while this page stays open. "
+                   "Reloading the page clears them.")
+
 # ---------- Methodology ----------
 with st.expander("Portfolio construction & methodology"):
     st.markdown(f"""
