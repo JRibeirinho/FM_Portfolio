@@ -144,18 +144,35 @@ st.pyplot(fig)
 
 # ---------- Table ----------
 st.subheader("Performance measures")
+
 NOT_PCT = ("Sharpe ratio", "Beta", "Information ratio")
+HIGHER_BETTER = ["Annualized average return", "Sharpe ratio", "Maximum drawdown", "CAGR"]
+LOWER_BETTER = ["Volatility"]
+
+GOOD = "background-color: #E3F1EE; color: #172B4D"   # subtle green
+BAD = "background-color: #F9E8E6; color: #172B4D"    # subtle red
 
 
-def fmt(t):
-    out = t.copy().astype(object)
-    for row in t.index:
-        for col in t.columns:
-            v = t.loc[row, col]
-            out.loc[row, col] = "n/a" if pd.isna(v) else (f"{v:.2f}" if row in NOT_PCT else f"{v:.2%}")
-    return out
+def shade(row):
+    """Colours the better cell green and the worse one red, for comparable rows only."""
+    styles = ["", ""]
+    p, b = row.iloc[0], row.iloc[1]
+    if row.name in HIGHER_BETTER + LOWER_BETTER and pd.notna(p) and pd.notna(b) and p != b:
+        p_better = p > b if row.name in HIGHER_BETTER else p < b
+        styles = [GOOD, BAD] if p_better else [BAD, GOOD]
+    return styles
 
 
-st.table(fmt(table))
-st.caption(f"252 trading days per year. Beta is not annualized. "
+def fmt_value(row_name):
+    return lambda v: "n/a" if pd.isna(v) else (f"{v:.2f}" if row_name in NOT_PCT else f"{v:.2%}")
+
+
+styled = table.style.apply(shade, axis=1)
+for row_name in table.index:
+    styled = styled.format(fmt_value(row_name), subset=pd.IndexSlice[row_name, :])
+
+st.table(styled)
+st.caption(f"Green = better than the other column, red = worse. Colours are shown only for "
+           f"rows where the two columns are directly comparable. "
+           f"252 trading days per year. Beta is not annualized. "
            f"{len(turnover)} rebalancing dates in the sample.")
