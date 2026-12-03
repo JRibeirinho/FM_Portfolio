@@ -114,33 +114,34 @@ m_b["Beta"], m_b["Alpha (annualized)"], m_b["Information ratio"] = 1.0, 0.0, np.
 table = pd.DataFrame({col_p: m_p, col_b: m_b})
 
 # ---------- Chart ----------
+import plotly.graph_objects as go
+
 st.subheader("Cumulative performance (start = 1)")
 cum_p, cum_b = cumulative(port_ret), cumulative(bench_ret)
 
-fig, ax = plt.subplots(figsize=(11, 4.2))
-fig.patch.set_facecolor(BG)
-ax.set_facecolor(BG)
-ax.plot(cum_b, color=C_BENCH, lw=1.3, alpha=0.95)
-ax.plot(cum_p, color=C_PORT, lw=1.8)
-ax.axhline(1, color=MUTED, lw=0.6, ls=":")
+fig = go.Figure()
+fig.add_trace(go.Scatter(x=cum_b.index, y=cum_b.values, name=col_b, mode="lines",
+                         line=dict(color=C_BENCH, width=1.8),
+                         hovertemplate="%{y:.3f}"))
+fig.add_trace(go.Scatter(x=cum_p.index, y=cum_p.values, name=col_p, mode="lines",
+                         line=dict(color=C_PORT, width=2.2),
+                         hovertemplate="%{y:.3f}"))
+fig.add_hline(y=1, line_dash="dot", line_color=MUTED, line_width=1)
 
-# direct labels at the end of each line (no legend box)
-ax.annotate(f"Portfolio  {cum_p.iloc[-1]:.2f}", xy=(cum_p.index[-1], cum_p.iloc[-1]),
-            xytext=(8, 0), textcoords="offset points", color=C_PORT,
-            fontsize=9, va="center", annotation_clip=False)
-ax.annotate(f"Benchmark  {cum_b.iloc[-1]:.2f}", xy=(cum_b.index[-1], cum_b.iloc[-1]),
-            xytext=(8, 0), textcoords="offset points", color=C_BENCH,
-            fontsize=9, va="center", annotation_clip=False)
+fig.update_layout(
+    hovermode="x unified",
+    paper_bgcolor=BG, plot_bgcolor=BG,
+    font=dict(family="Inter, sans-serif", color=FG, size=12),
+    margin=dict(l=10, r=10, t=10, b=10), height=420,
+    legend=dict(orientation="h", y=1.08, x=0, bgcolor="rgba(0,0,0,0)"),
+    hoverlabel=dict(bgcolor="white", font_size=12),
+)
+fig.update_xaxes(showgrid=False, linecolor=MUTED, tickfont=dict(color=MUTED),
+                 hoverformat="%d %b %Y")
+fig.update_yaxes(gridcolor="#DDE1E8", zeroline=False, tickfont=dict(color=MUTED),
+                 tickformat=".1f")
 
-for s in ["top", "right", "left"]:
-    ax.spines[s].set_visible(False)
-ax.spines["bottom"].set_color(MUTED)
-ax.tick_params(colors=MUTED, length=0, labelsize=9)
-ax.grid(axis="y", color="#E6E9F0", lw=0.6)
-ax.set_axisbelow(True)
-ax.set_ylabel("")
-fig.subplots_adjust(left=0.04, right=0.86, top=0.97, bottom=0.08)
-st.pyplot(fig)
+st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
 
 # ---------- Table ----------
 st.subheader("Performance measures")
