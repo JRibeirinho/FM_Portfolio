@@ -135,6 +135,6 @@ def fmt(t):
     return out
 
 
-st.dataframe(fmt(table), use_container_width=True)
+st.table(fmt(table))
 st.caption(f"252 trading days per year. Beta is not annualized. "
            f"{len(turnover)} rebalancing dates in the sample.")
