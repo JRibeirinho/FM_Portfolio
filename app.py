@@ -75,18 +75,22 @@ with st.container(border=True):
         w_bond = 100 - w_eq - w_gold
 
         # stacked bar with the resulting allocation
-        st.markdown(f"""
-        <div style="display:flex;height:10px;border-radius:5px;overflow:hidden;margin:14px 0 8px 0;">
-          <span style="color:#172B4D;">Equities {w_eq}%</span>
-          <span style="color:#556A82;">Bonds {w_bond}%</span>
-          <span style="color:#4A9190;">Gold {w_gold}%</span>
-        </div>
-        <div style="display:flex;gap:22px;font-size:0.85rem;font-weight:500;">
-          <span style="color:#4da3ff;">Equities {w_eq}%</span>
-          <span style="color:#9aa7b4;">Bonds {w_bond}%</span>
-          <span style="color:#ff9f43;">Gold {w_gold}%</span>
-        </div>
-        """, unsafe_allow_html=True)
+                bar = (
+            '<div style="display:flex;height:10px;border-radius:5px;overflow:hidden;'
+            'margin:18px 0 10px 0;background:#E6E9F0;">'
+            f'<div style="width:{w_eq}%;background:#172B4D;"></div>'
+            f'<div style="width:{w_bond}%;background:#556A82;"></div>'
+            f'<div style="width:{w_gold}%;background:#4A9190;"></div>'
+            '</div>'
+        )
+        legend = (
+            '<div style="display:flex;gap:24px;font-size:0.85rem;font-weight:500;">'
+            f'<span style="color:#172B4D;">Equities {w_eq}%</span>'
+            f'<span style="color:#556A82;">Bonds {w_bond}%</span>'
+            f'<span style="color:#4A9190;">Gold {w_gold}%</span>'
+            '</div>'
+        )
+        st.markdown(bar + legend, unsafe_allow_html=True)
 
     with right:
         st.markdown("**Implementation**")
