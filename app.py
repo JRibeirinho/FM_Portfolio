@@ -49,15 +49,30 @@ st.caption("Portfolio vs benchmark. Daily data from Yahoo Finance (yfinance) and
            "3-month Euribor from the ECB.")
 
 
-@st.cache_data(show_spinner="Downloading data...")
-def get_data():
+@st.cache_data(show_spinner="Downloading prices...", ttl=24 * 3600)
+def get_returns():
     prices, returns = load_returns()
-    rf = risk_free_daily(returns.index, "euribor")
-    return returns, rf
+    return returns
 
 
-returns, rf_d = get_data()
+@st.cache_data(show_spinner="Downloading Euribor...", ttl=24 * 3600)
+def get_rf(index):
+    return risk_free_daily(index, "euribor")
+
+
+returns = get_returns()
 bench_ret = returns[BENCHMARK_TICKER].rename("Benchmark")
+
+try:
+    rf_d = get_rf(returns.index)
+    rf_note = None
+except Exception:
+    rf_d = risk_free_daily(returns.index, "zero")
+    rf_note = ("The ECB Euribor download failed, so a 0% risk-free rate is being used. "
+               "Sharpe ratio and alpha will differ from the notebook. Reload the page to retry.")
+
+if rf_note:
+    st.warning(rf_note)
 
 # ---------- Assumptions the user can change ----------
 st.subheader("Assumptions")
@@ -103,6 +118,7 @@ with st.container(border=True):
 
 rebalance = {"Yearly": "Y", "Quarterly": "Q", "Monthly": "M", "Never": None}[freq_label]
 weights = {"IUSQ.DE": w_eq / 100, "EUNH.DE": w_bond / 100, "4GLD.DE": w_gold / 100}
+
 # ---------- Calculations (functions from the notebook) ----------
 port_ret, turnover = run_strategy(returns, weights, rebalance, cost_bps, include_costs)
 
