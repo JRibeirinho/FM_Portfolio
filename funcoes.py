@@ -28,7 +28,10 @@ def load_returns(start=START, end=END):
 
 def load_ecb_monthly(flow, key):
     url = f"https://data-api.ecb.europa.eu/service/data/{flow}/{key}?format=csvdata"
-    df = pd.read_csv(url)
+    resp = requests.get(url, headers={"User-Agent": "Mozilla/5.0", "Accept": "text/csv"},
+                        timeout=30)
+    resp.raise_for_status()
+    df = pd.read_csv(io.StringIO(resp.text))
     s = pd.Series(df["OBS_VALUE"].astype(float).values,
                   index=pd.PeriodIndex(df["TIME_PERIOD"], freq="M"))
     return s.sort_index()
