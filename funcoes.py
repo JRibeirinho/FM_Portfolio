@@ -26,16 +26,30 @@ def load_returns(start=START, end=END):
     return prices, returns
 
 
-def load_ecb_monthly(flow, key):
-    url = f"https://data-api.ecb.europa.eu/service/data/{flow}/{key}?format=csvdata"
-    resp = requests.get(url, headers={"User-Agent": "Mozilla/5.0", "Accept": "text/csv"},
-                        timeout=30)
-    resp.raise_for_status()
-    df = pd.read_csv(io.StringIO(resp.text))
-    s = pd.Series(df["OBS_VALUE"].astype(float).values,
-                  index=pd.PeriodIndex(df["TIME_PERIOD"], freq="M"))
-    return s.sort_index()
+ECB_HOSTS = [
+    "https://data-api.ecb.europa.eu/service/data",
+    "https://sdw-wsrest.ecb.europa.eu/service/data",
+]
 
+
+def load_ecb_monthly(flow, key):
+    last_err = None
+    for host in ECB_HOSTS:
+        for attempt in range(2):
+            try:
+                resp = requests.get(f"{host}/{flow}/{key}",
+                                    params={"format": "csvdata"},
+                                    headers={"User-Agent": "Mozilla/5.0", "Accept": "text/csv"},
+                                    timeout=30)
+                resp.raise_for_status()
+                df = pd.read_csv(io.StringIO(resp.text))
+                s = pd.Series(df["OBS_VALUE"].astype(float).values,
+                              index=pd.PeriodIndex(df["TIME_PERIOD"], freq="M"))
+                return s.sort_index()
+            except Exception as e:
+                last_err = f"{host}: {type(e).__name__}: {e}"
+                time.sleep(1)
+    raise RuntimeError(f"ECB download failed. Last error: {last_err}")
 
 def risk_free_daily(index, source="euribor"):
     if source != "euribor":
