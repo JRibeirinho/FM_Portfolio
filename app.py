@@ -7,6 +7,17 @@ from funcoes import (BENCHMARK_TICKER, load_returns, risk_free_daily,
                      run_strategy, cumulative, performance_metrics)
 
 st.set_page_config(page_title="Global Horizon 15", layout="wide")
+
+st.markdown("""
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap');
+html, body, [class*="css"] { font-family: 'Inter', sans-serif; }
+h1 { font-weight: 600; letter-spacing: -0.5px; }
+h2, h3 { font-weight: 500; }
+footer { visibility: hidden; }
+</style>
+""", unsafe_allow_html=True)
+
 st.title("Global Horizon 15: portfolio vs benchmark")
 st.caption("Daily data from Yahoo Finance (yfinance) and 3-month Euribor from the ECB. "
            "Same code as the group's notebook.")
@@ -56,16 +67,20 @@ c1, c2 = st.columns([3, 2])
 with c1:
     st.subheader("Cumulative performance (start = 1)")
     fig, ax = plt.subplots(figsize=(8, 4))
-    ax.plot(cumulative(port_ret), label=col_p, lw=1.8)
-    ax.plot(cumulative(bench_ret), label=col_b, lw=1.4, ls="--")
+    ax.plot(cumulative(port_ret), label=col_p, color="#1f4e79", lw=1.8)
+    ax.plot(cumulative(bench_ret), label=col_b, color="#c55a11", lw=1.4, ls="--")
     ax.axhline(1, color="grey", lw=0.6)
     ax.set_ylabel("Value (start = 1)")
-    ax.grid(alpha=0.3)
-    ax.legend(frameon=False)
+    ax.spines[["top", "right"]].set_visible(False)
+    ax.grid(axis="y", alpha=0.25)
+    ax.legend(frameon=False, loc="upper left")
+    fig.tight_layout()
     st.pyplot(fig)
 
 # ---------- Table ----------
 NOT_PCT = ("Sharpe ratio", "Beta", "Information ratio")
+
+
 def fmt(t):
     out = t.copy().astype(object)
     for row in t.index:
@@ -73,6 +88,7 @@ def fmt(t):
             v = t.loc[row, col]
             out.loc[row, col] = "n/a" if pd.isna(v) else (f"{v:.2f}" if row in NOT_PCT else f"{v:.2%}")
     return out
+
 
 with c2:
     st.subheader("Performance measures")
