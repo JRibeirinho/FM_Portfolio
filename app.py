@@ -6,21 +6,26 @@ import matplotlib.pyplot as plt
 from funcoes import (BENCHMARK_TICKER, load_returns, risk_free_daily,
                      run_strategy, cumulative, performance_metrics)
 
-st.set_page_config(page_title="Global Horizon 15", layout="wide")
+st.set_page_config(page_title="Global Horizon 15", layout="wide",
+                   initial_sidebar_state="collapsed")
 
 st.markdown("""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap');
 html, body, [class*="css"] { font-family: 'Inter', sans-serif; }
+.block-container { padding-top: 3.5rem; max-width: 1200px; }
 h1 { font-weight: 600; letter-spacing: -0.5px; }
 h2, h3 { font-weight: 500; }
 footer { visibility: hidden; }
 </style>
 """, unsafe_allow_html=True)
 
-st.title("Global Horizon 15: portfolio vs benchmark")
-st.caption("Daily data from Yahoo Finance (yfinance) and 3-month Euribor from the ECB. "
-           "Same code as the group's notebook.")
+BG, FG, MUTED = "#000000", "#f2f2f2", "#8a8a8a"
+C_PORT, C_BENCH = "#4da3ff", "#ff9f43"
+
+st.title("Global Horizon 15")
+st.caption("Portfolio vs benchmark. Daily data from Yahoo Finance (yfinance) and "
+           "3-month Euribor from the ECB. Same code as the group's notebook.")
 
 
 @st.cache_data(show_spinner="Downloading data...")
@@ -34,22 +39,26 @@ returns, rf_d = get_data()
 bench_ret = returns[BENCHMARK_TICKER].rename("Benchmark")
 
 # ---------- Assumptions the user can change ----------
-st.sidebar.header("Assumptions")
-w_eq = st.sidebar.slider("Global equities (%)", 0, 100, 60, step=5)
-w_gold = st.sidebar.slider("Gold (%)", 0, 100, 10, step=5)
-w_bond = 100 - w_eq - w_gold
+st.subheader("Assumptions")
+a1, a2, a3, a4 = st.columns(4)
+with a1:
+    w_eq = st.slider("Global equities (%)", 0, 100, 60, step=5)
+with a2:
+    w_gold = st.slider("Gold (%)", 0, 100, 10, step=5)
+    w_bond = 100 - w_eq - w_gold
+with a3:
+    freq_label = st.selectbox("Rebalancing", ["Yearly", "Quarterly", "Monthly", "Never"])
+with a4:
+    include_costs = st.checkbox("Include costs (transaction + gold custody)", value=True)
+    cost_bps = st.number_input("Transaction cost (bps)", value=10, step=1,
+                               disabled=not include_costs)
+
 if w_bond < 0:
-    st.sidebar.error("Equities + gold cannot exceed 100%.")
+    st.error("Equities + gold cannot exceed 100%.")
     st.stop()
-st.sidebar.write(f"Euro govt bonds (remainder): **{w_bond}%**")
+st.caption(f"Euro govt bonds (remainder): {w_bond}%")
 
-freq_label = st.sidebar.selectbox("Rebalancing", ["Yearly", "Quarterly", "Monthly", "Never"])
 rebalance = {"Yearly": "Y", "Quarterly": "Q", "Monthly": "M", "Never": None}[freq_label]
-
-include_costs = st.sidebar.checkbox("Include costs (transaction + gold custody)", value=True)
-cost_bps = st.sidebar.number_input("Transaction cost (bps)", value=10, step=1,
-                                   disabled=not include_costs)
-
 weights = {"IUSQ.DE": w_eq / 100, "EUNH.DE": w_bond / 100, "4GLD.DE": w_gold / 100}
 
 # ---------- Calculations (functions from the notebook) ----------
@@ -63,21 +72,36 @@ m_b["Beta"], m_b["Alpha (annualized)"], m_b["Information ratio"] = 1.0, 0.0, np.
 table = pd.DataFrame({col_p: m_p, col_b: m_b})
 
 # ---------- Chart ----------
-c1, c2 = st.columns([3, 2])
-with c1:
-    st.subheader("Cumulative performance (start = 1)")
-    fig, ax = plt.subplots(figsize=(8, 4))
-    ax.plot(cumulative(port_ret), label=col_p, color="#1f4e79", lw=1.8)
-    ax.plot(cumulative(bench_ret), label=col_b, color="#c55a11", lw=1.4, ls="--")
-    ax.axhline(1, color="grey", lw=0.6)
-    ax.set_ylabel("Value (start = 1)")
-    ax.spines[["top", "right"]].set_visible(False)
-    ax.grid(axis="y", alpha=0.25)
-    ax.legend(frameon=False, loc="upper left")
-    fig.tight_layout()
-    st.pyplot(fig)
+st.subheader("Cumulative performance (start = 1)")
+cum_p, cum_b = cumulative(port_ret), cumulative(bench_ret)
+
+fig, ax = plt.subplots(figsize=(11, 4.2))
+fig.patch.set_facecolor(BG)
+ax.set_facecolor(BG)
+ax.plot(cum_b, color=C_BENCH, lw=1.3, alpha=0.95)
+ax.plot(cum_p, color=C_PORT, lw=1.8)
+ax.axhline(1, color=MUTED, lw=0.6, ls=":")
+
+# direct labels at the end of each line (no legend box)
+ax.annotate(f"Portfolio  {cum_p.iloc[-1]:.2f}", xy=(cum_p.index[-1], cum_p.iloc[-1]),
+            xytext=(8, 0), textcoords="offset points", color=C_PORT,
+            fontsize=9, va="center", annotation_clip=False)
+ax.annotate(f"Benchmark  {cum_b.iloc[-1]:.2f}", xy=(cum_b.index[-1], cum_b.iloc[-1]),
+            xytext=(8, 0), textcoords="offset points", color=C_BENCH,
+            fontsize=9, va="center", annotation_clip=False)
+
+for s in ["top", "right", "left"]:
+    ax.spines[s].set_visible(False)
+ax.spines["bottom"].set_color(MUTED)
+ax.tick_params(colors=MUTED, length=0, labelsize=9)
+ax.grid(axis="y", color="#222222", lw=0.6)
+ax.set_axisbelow(True)
+ax.set_ylabel("")
+fig.subplots_adjust(left=0.04, right=0.86, top=0.97, bottom=0.08)
+st.pyplot(fig)
 
 # ---------- Table ----------
+st.subheader("Performance measures")
 NOT_PCT = ("Sharpe ratio", "Beta", "Information ratio")
 
 
@@ -90,8 +114,6 @@ def fmt(t):
     return out
 
 
-with c2:
-    st.subheader("Performance measures")
-    st.dataframe(fmt(table), use_container_width=True)
-    st.caption(f"252 trading days per year. Beta is not annualized. "
-               f"{len(turnover)} rebalancing dates in the sample.")
+st.dataframe(fmt(table), use_container_width=True)
+st.caption(f"252 trading days per year. Beta is not annualized. "
+           f"{len(turnover)} rebalancing dates in the sample.")
