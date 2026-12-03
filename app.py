@@ -1,9 +1,10 @@
+import io
 import numpy as np
 import pandas as pd
 import streamlit as st
 import plotly.graph_objects as go
 
-from funcoes import (BENCHMARK_TICKER, load_returns, risk_free_daily,
+from funcoes import (BENCHMARK_TICKER, TRADING_DAYS, load_returns, risk_free_daily,
                      run_strategy, cumulative, performance_metrics)
 
 st.set_page_config(page_title="Global Horizon 15", layout="wide",
@@ -237,6 +238,69 @@ st.caption(f"Green = better than the other column, red = worse. Colours are show
            f"rows where the two columns are directly comparable. "
            f"252 trading days per year. Beta is not annualized. "
            f"{len(turnover)} rebalancing dates in the sample.")
+
+# ---------- Asset details ----------
+st.subheader("Asset details")
+
+ASSET_INFO = {
+    "IUSQ.DE": ("iShares MSCI ACWI UCITS ETF (Acc)", "Growth", 0.0020),
+    "EUNH.DE": ("iShares Core EUR Govt Bond UCITS ETF (Dist)", "Stability", 0.0007),
+    "4GLD.DE": ("Xetra-Gold ETC", "Inflation and crisis hedge", 0.0036),
+}
+
+asset_rows = []
+for t, (fund, role, annual_cost) in ASSET_INFO.items():
+    r = returns[t]
+    wealth_t = (1 + r).cumprod()
+    asset_rows.append({
+        "Ticker": t,
+        "Fund": fund,
+        "Role": role,
+        "Weight": weights[t],
+        "Ongoing cost": annual_cost,
+        "Annualized return": r.mean() * TRADING_DAYS,
+        "Volatility": r.std() * np.sqrt(TRADING_DAYS),
+        "Max drawdown": (wealth_t / wealth_t.cummax() - 1).min(),
+    })
+assets_df = pd.DataFrame(asset_rows).set_index("Ticker")
+
+st.table(assets_df.style.format({
+    "Weight": "{:.0%}", "Ongoing cost": "{:.2%}", "Annualized return": "{:.2%}",
+    "Volatility": "{:.2%}", "Max drawdown": "{:.2%}",
+}))
+st.caption("Ongoing cost: fund TER for the two ETFs, custody fee for gold (charged by the broker, "
+           "not included in the price). Return, volatility and drawdown are per asset, before "
+           "the allocation rule and before costs, over the same sample as the portfolio.")
+
+# ---------- Excel download ----------
+assumptions_df = pd.DataFrame({
+    "Value": [
+        f"{w_eq}%", f"{w_bond}%", f"{w_gold}%", freq_label,
+        "Yes" if include_costs else "No", cost_bps if include_costs else "n/a",
+        "3-month Euribor (ECB)" if rf_note is None else "0% (ECB download failed)",
+        str(returns.index[0].date()), str(returns.index[-1].date()), TRADING_DAYS,
+    ]
+}, index=["Global equities", "Euro govt bonds", "Gold", "Rebalancing", "Costs included",
+          "Transaction cost (bps)", "Risk-free rate", "Sample start", "Sample end",
+          "Trading days per year"])
+
+daily_df = pd.concat([port_ret.rename("Portfolio"), bench_ret.rename("Benchmark"),
+                      rf_d.rename("Risk-free (daily)")], axis=1)
+daily_df.index.name = "Date"
+
+buffer = io.BytesIO()
+with pd.ExcelWriter(buffer, engine="openpyxl") as writer:
+    assumptions_df.to_excel(writer, sheet_name="Assumptions")
+    table.to_excel(writer, sheet_name="Performance measures")
+    assets_df.to_excel(writer, sheet_name="Asset details")
+    daily_df.to_excel(writer, sheet_name="Daily returns")
+
+st.download_button(
+    "Download results (Excel)",
+    data=buffer.getvalue(),
+    file_name="global_horizon_15_results.xlsx",
+    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+)
 
 # ---------- Methodology ----------
 with st.expander("Portfolio construction & methodology"):
