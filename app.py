@@ -12,10 +12,31 @@ st.set_page_config(page_title="Global Horizon 15", layout="wide",
 st.markdown("""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap');
-html, body, [class*="css"] { font-family: 'Inter', sans-serif; }
-.block-container { padding-top: 3.5rem; max-width: 1200px; }
+
+/* Inter everywhere (spans left out on purpose: Streamlit draws its icons with them) */
+html, body, .stApp, button, input, select, textarea, label, p, li,
+h1, h2, h3, h4, [data-testid="stMarkdownContainer"] {
+    font-family: 'Inter', sans-serif;
+}
+
+/* Body text: Regular 400 */
+p, li, label, [data-testid="stCaptionContainer"] { font-weight: 400; }
+
+/* Titles: SemiBold 600 */
 h1 { font-weight: 600; letter-spacing: -0.5px; }
+
+/* Subtitles: Medium 500 */
 h2, h3 { font-weight: 500; }
+
+/* Numbers and financial values: Medium 500, aligned digits */
+table td, table th,
+[data-testid="stSliderThumbValue"],
+[data-testid="stNumberInput"] input {
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+}
+
+.block-container { padding-top: 3.5rem; max-width: 1200px; }
 footer { visibility: hidden; }
 </style>
 """, unsafe_allow_html=True)
