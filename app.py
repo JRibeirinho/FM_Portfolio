@@ -66,10 +66,11 @@ bench_ret = returns[BENCHMARK_TICKER].rename("Benchmark")
 try:
     rf_d = get_rf(returns.index)
     rf_note = None
-except Exception:
+except Exception as e:
     rf_d = risk_free_daily(returns.index, "zero")
     rf_note = ("The ECB Euribor download failed, so a 0% risk-free rate is being used. "
-               "Sharpe ratio and alpha will differ from the notebook. Reload the page to retry.")
+               "Sharpe ratio and alpha will differ from the notebook. "
+               f"Details: {e}")
 
 if rf_note:
     st.warning(rf_note)
